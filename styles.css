@@ -1,3 +1,7 @@
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+
+/* Preserve original styles; Tailwind Preflight is intentionally omitted. */
 body, html {
     background-color: RebeccaPurple;
     overflow: hidden;
@@ -6,14 +10,10 @@ body, html {
 #game {
     display: None;
     opacity: 0.0;
-    justify-content: center;
-    align-items: center;
     margin: 0;
 }
 
 .hand {  /* HANDS LAYOUT */
-    position: fixed;
-    display: flex;
     padding: 3%;
 }
 
@@ -21,8 +21,6 @@ body, html {
 #playerHand { bottom: 10%; }
 
 .card { /* CARD DESIGN */
-    display: block;
-    position: relative;
     margin: 5px;
     height: 160px;
     width: 100px;
@@ -31,7 +29,7 @@ body, html {
     border-radius: 5px;
     font-size: 30px;
     font-family: Libre;
-    text-align: center;  
+    text-align: center;
     box-shadow: rgba(0, 0, 0, 0.15) 1.95px 1.95px 2.6px;
     cursor: pointer;
     opacity: 0.9;
@@ -39,11 +37,11 @@ body, html {
 }
 
 .cardTxt { position: absolute; margin: 0; padding: 10%; }
-.card:hover { transform: scale(1.05); opacity: 1.0;};
+.card:hover { transform: scale(1.05); opacity: 1.0;}
 
 .topTxt { top: 0; left: 0; margin: 0; }
 .bottomTxt{ bottom: 0; right: 0; transform: scale(1, -1); }
-.suitTxt { top: 50%; left: 50%; transform: translate(-50%, -50%); } 
+.suitTxt { top: 50%; left: 50%; transform: translate(-50%, -50%); }
 
 #options {
     position: fixed;
@@ -72,7 +70,6 @@ button:hover {transform: scale(1.1); background-color: CornflowerBlue }
 button:active { transform: scale(1); }
 
 #txt {
-    text-align: center;
     font-size: 40px;
     font-family: FiraSans;
     transition: 0.2s;
@@ -93,7 +90,6 @@ button:active { transform: scale(1); }
 
 #money {
     display: None;
-    text-align: center;    
     color: LightGreen;
     font-size: 70px;
     font-family: Libre;
@@ -102,7 +98,7 @@ button:active { transform: scale(1); }
 }
 
 #bets {
-    display: None; 
+    display: None;
     position: fixed;
     left: 50.13%; top: 40%;
     transform: translate(-50%, 0);
@@ -148,7 +144,6 @@ button:active { transform: scale(1); }
 
 #shop {
     display: none;
-    text-align: center;
     height: 300px;
     width: 300px;
     position: fixed;
@@ -158,11 +153,9 @@ button:active { transform: scale(1); }
     background-color: DarkOrchid;
     border: 2px solid purple;
     border-radius: 10px;
-    overflow-y: auto;
 }
 
 .eachUpgrade {
-    display: flex;
     padding: 10px;
     margin-top: 5%;
 }
@@ -219,7 +212,3 @@ button:active { transform: scale(1); }
     background-color: rgb(10, 138, 10);
     transform: scale(1.1);
 }
-
-
-
-
