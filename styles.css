@@ -58,16 +58,23 @@ button {
     width: 100px;
     height: 50px;
     border: none;
-    box-shadow: rgba(0, 0, 0, 0.16) 0px 1px 4px;
+    box-shadow: var(--button-shadow);
     border-radius: 4px;
     background-color: SteelBlue;
     color: white;
     cursor: pointer;
-    transition: 0.2s;
+    transition: transform .18s ease, box-shadow .18s ease, background-color .18s ease, color .18s ease;
 }
 
-button:hover {transform: scale(1.1); background-color: CornflowerBlue }
-button:active { transform: scale(1); }
+button:hover:not(:disabled) {
+    transform: translateY(-2px) scale(1.025);
+    box-shadow: var(--button-shadow-hover);
+    background-color: CornflowerBlue;
+}
+button:active:not(:disabled) {
+    transform: translateY(0) scale(.98);
+    box-shadow: var(--button-shadow);
+}
 
 #txt {
     font-size: 40px;
@@ -120,15 +127,6 @@ button:active { transform: scale(1); }
     text-shadow: 2px 4px 3px rgba(0, 0, 0, 0.22);
 }
 
-#startBtn {
-    background-color: BlueViolet;
-    font-size: 30px;
-    width: min(250px, 100%);
-    height: 80px;
-    box-shadow: rgba(0, 0, 0, 0.24) 0px 3px 8px;
-    transition: 0.5s;
-}
-
 /* Shared menu, betting, and settings surfaces */
 :root {
     --table: #663399;
@@ -141,6 +139,8 @@ button:active { transform: scale(1); }
     --text: #f5f1fa;
     --muted: #d5c6e6;
     --cash: #a8e7ac;
+    --button-shadow: 0 3px 7px #140b202b;
+    --button-shadow-hover: 0 6px 13px #140b203d;
 }
 
 :root[data-theme="felt"] {
@@ -170,6 +170,7 @@ button:active { transform: scale(1); }
 }
 
 html, body { background-color: var(--table); }
+.game-interface { position: relative; z-index: 1; }
 :root[data-animations="false"] *, :root[data-animations="false"] *::before {
     animation-duration: 0s !important;
     animation-delay: 0s !important;
@@ -199,20 +200,17 @@ html, body { background-color: var(--table); }
     height: 64px;
     background: var(--action);
     font-size: 23px;
-    border: 1px solid var(--accent);
     border-radius: 10px;
 }
-.home-actions #startBtn:hover, .home-actions #playBtn:hover { background: var(--action-hover); transform: translateY(-2px); }
+.home-actions #startBtn:hover:not(:disabled), .home-actions #playBtn:hover:not(:disabled) { background: var(--action-hover); }
 .menu-option {
     width: 100%;
     height: 48px;
     background: var(--surface);
-    border: 1px solid var(--border);
     border-radius: 8px;
-    box-shadow: none;
     font-size: 17px;
 }
-.menu-option:hover { background: var(--panel); transform: translateY(-1px); }
+.menu-option:hover:not(:disabled) { background: var(--panel); }
 .home-actions-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 
 .play-reveal-leave-active { transition: opacity .14s, transform .14s; }
@@ -246,11 +244,10 @@ button:focus-visible, input:focus-visible {
     height: 40px;
     padding: 0 18px;
     background: var(--surface);
-    border: 1px solid var(--border);
     border-radius: 7px;
     font-size: 15px;
 }
-.return-menu:hover { background: var(--panel); transform: translateY(-1px); }
+.return-menu:hover:not(:disabled) { background: var(--panel); }
 
 .game-dialog {
     width: min(480px, calc(100% - 32px));
@@ -278,12 +275,11 @@ button:focus-visible, input:focus-visible {
     height: 34px;
     flex-shrink: 0;
     background: var(--surface);
-    border: 1px solid var(--border);
     font-size: 26px;
     line-height: 1;
-    box-shadow: none;
     border-radius: 7px;
 }
+.dialog-close:hover:not(:disabled) { background: var(--panel); }
 .dialog-intro { color: var(--muted); line-height: 1.55; margin: 16px 0 20px; }
 .help-steps { padding-left: 24px; margin: 20px 0 24px; display: grid; gap: 16px; }
 .help-steps li { padding-left: 4px; }
@@ -296,12 +292,11 @@ button:focus-visible, input:focus-visible {
     padding: 12px 17px;
     border-radius: 8px;
     font-size: 15px;
-    box-shadow: none;
 }
-.primary-action { background: var(--action); border: 1px solid var(--accent); }
-.primary-action:hover { background: var(--action-hover); transform: translateY(-1px); }
-.secondary-action { background: var(--surface); border: 1px solid var(--border); }
-.secondary-action:hover { background: var(--panel); transform: translateY(-1px); }
+.primary-action { background: var(--action); }
+.primary-action:hover:not(:disabled) { background: var(--action-hover); }
+.secondary-action { background: var(--surface); }
+.secondary-action:hover:not(:disabled) { background: var(--panel); }
 .dialog-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .dialog-content > .primary-action { width: 100%; }
 .stats-highlight { margin: 20px 0 12px; padding: 18px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; }
@@ -317,9 +312,9 @@ button:focus-visible, input:focus-visible {
 .setting-group input[type="range"] { display: block; width: 100%; margin: 15px 0 0; accent-color: var(--accent); }
 .setting-toggle input { width: 21px; height: 21px; accent-color: var(--action); }
 .theme-options { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; margin-top: 12px; }
-.theme-option { display: grid; justify-items: center; gap: 8px; width: 100%; height: auto; padding: 9px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; font-size: 13px; box-shadow: none; }
-.theme-option:hover { background: var(--panel); transform: translateY(-1px); }
-.theme-option.selected { outline: 2px solid var(--accent); outline-offset: 1px; }
+.theme-option { display: grid; justify-items: center; gap: 8px; width: 100%; height: auto; padding: 9px; background: var(--surface); border-radius: 8px; font-size: 13px; }
+.theme-option:hover:not(:disabled) { background: var(--panel); }
+.theme-option.selected { background: var(--action); }
 .theme-swatch { width: 100%; height: 32px; border-radius: 4px; border: 1px solid #ffffff36; }
 
 .betting-screen {
@@ -360,22 +355,29 @@ button:focus-visible, input:focus-visible {
     width: clamp(42px, 12vw, 60px);
     height: clamp(42px, 12vw, 60px);
     border-radius: 50%;
-    border: 4px dashed var(--accent);
-    outline: 2px solid var(--border);
-    outline-offset: 2px;
+    position: relative;
     background: var(--surface);
     color: var(--text);
     font-size: clamp(12px, 3.5vw, 17px);
     font-weight: 700;
-    box-shadow: none;
 }
-.chip.selected { border-color: #fff; outline-color: var(--accent); background: var(--action); }
-.chip:hover { transform: translateY(-3px); background: var(--action-hover); }
+.chip::before {
+    content: "";
+    position: absolute;
+    inset: 4px;
+    border: 2px dashed var(--accent);
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: .7;
+}
+.chip.selected { background: var(--action); }
+.chip.selected::before { border-color: #fff; opacity: 1; }
+.chip:hover:not(:disabled) { background: var(--action-hover); }
 .bet-adjustments { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .bet-adjustments button { font-size: 19px; }
 .bet-shortcuts { display: flex; justify-content: space-between; margin-top: 8px; }
-.text-action { color: var(--muted); background: transparent; box-shadow: none; font-size: 14px; width: auto; height: 35px; padding: 0 4px; }
-.text-action:hover { background: transparent; color: #fff; transform: none; }
+.text-action { color: var(--muted); background: var(--surface); font-size: 14px; width: auto; height: 35px; padding: 0 12px; border-radius: 7px; }
+.text-action:hover:not(:disabled) { background: var(--action); color: #fff; }
 .deal-button { width: 100%; margin-top: 15px; min-height: 53px; font-size: 18px; }
 .deal-button span { font-size: 14px; opacity: .85; }
 .upgrade-list { display: grid; gap: 10px; }
@@ -402,4 +404,58 @@ button:focus-visible, input:focus-visible {
     .home-actions-list { gap: 6px; }
     .home-actions #startBtn, .home-actions #playBtn { height: 46px; }
     .menu-option { height: 36px; font-size: 14px; }
+}
+
+/* Play gently floats and has a restrained sheen while hovered. */
+.home-actions #playBtn {
+    overflow: hidden;
+    isolation: isolate;
+}
+.home-actions #playBtn::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(115deg, transparent 24%, #ffffff17 47%, transparent 67%);
+    transform: translateX(-115%);
+    pointer-events: none;
+    z-index: -1;
+}
+@media (hover: hover) {
+    :root:not([data-animations="false"]) #playBtn:hover:not(:active):not(.play-reveal-leave-active) {
+        animation: play-float 1.8s ease-in-out infinite;
+    }
+    :root:not([data-animations="false"]) #playBtn:hover:not(.play-reveal-leave-active)::before {
+        animation: play-sheen 2.2s ease-in-out infinite;
+    }
+}
+@keyframes play-float {
+    0%, 100% { transform: translateY(-2px) scale(1.025); }
+    50% { transform: translateY(-5px) scale(1.035); }
+}
+@keyframes play-sheen {
+    0%, 12% { transform: translateX(-115%); }
+    68%, 100% { transform: translateX(115%); }
+}
+
+/* Draw each card into its own slot without interfering with its hover effect. */
+.dealt-card { flex: 0 0 auto; }
+.deal-card-enter-active {
+    transition: transform .36s cubic-bezier(.2, .78, .28, 1),
+                opacity .28s ease;
+    transition-delay: var(--deal-delay, 0ms);
+}
+.deal-card-enter-from {
+    opacity: 0;
+    transform: translate(95px, -28px) rotate(8deg) scale(.88);
+}
+#dealerHand .deal-card-enter-from {
+    transform: translate(95px, 28px) rotate(-8deg) scale(.88);
+}
+.deal-card-move { transition: transform .32s cubic-bezier(.2, .75, .3, 1); }
+.card.face-down { color: transparent !important; }
+.card.card-revealed { animation: card-flip .32s ease-out both; }
+@keyframes card-flip {
+    0% { scale: .06 1; }
+    65% { scale: 1.04 1; }
+    100% { scale: 1 1; }
 }

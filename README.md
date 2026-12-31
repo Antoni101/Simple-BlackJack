@@ -9,10 +9,14 @@ It’s super simple, but it works! The project has since been migrated to Vue 3,
 
 ## Features
 
-- Blackjack with manually adjustable Aces and a virtual-cash upgrade shop.
-- Select chip denominations, add or remove chips, clear the bet, or go all in.
-- Resume a saved run, including a dealt hand; progress and statistics are stored in the current browser.
-- How to Play guide, local statistics, interface sound volume, animation preferences, and three table themes.
+- Standard blackjack with automatic Aces, hit/stand, Double Down, one split into two independently settled hands, and a 3:2 natural blackjack payout (ordinary wins pay 1:1 profit).
+- Virtual-cash betting with adjustable chips, growing minimum bets, and a redesigned responsive felt table.
+- Five upgrades: loss protection, profit multiplier, interest, extra lives, and limited redraws.
+- Dealer bosses every fifth round and optional randomized events every third completed round.
+- Persistent statistics, recent round history, achievements, unlockable table themes and card backs, and saved runs that restore split hands and upgrades.
+- Floating parallax cards, individual card-dealing animations, chip stacks, sound effects, and adjustable sound/animation preferences.
+
+All money and chips are fictional. No real-money transactions or online account are required.
 
 ## Run locally
 

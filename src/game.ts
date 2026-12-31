@@ -24,8 +24,10 @@ export interface Upgrade {
 export function createUpgrades(): Upgrade[] {
   return [
     { price: 250, desc: 'Lose 10% less Chips.', bought: 0 },
-    { price: 750, desc: 'Chips won, increased by 1.5x', bought: 0 },
+    { price: 750, desc: 'Winning profit multiplied by 1.5× per level.', bought: 0 },
     { price: 2000, desc: 'Gain Interest every round (+10%)', bought: 0 },
+    { price: 200, desc: 'One rescue when your bankroll reaches zero.', bought: 0 },
+    { price: 125, desc: 'Replace the last card of your active hand once.', bought: 0 },
   ]
 }
 
@@ -74,4 +76,43 @@ export function adjustBet(money: number, chips: number, change: number) {
   if (!Number.isFinite(change)) return { money, chips }
   const amount = roundCash(Math.max(-chips, Math.min(money, change)))
   return { money: roundCash(money - amount), chips: roundCash(chips + amount) }
+}
+
+export type HandStatus = 'active' | 'stood' | 'bust' | 'blackjack'
+export type HandResult = 'win' | 'lose' | 'tie' | 'blackjack'
+export interface PlayerHand {
+  id: number
+  cards: Card[]
+  wager: number
+  status: HandStatus
+  fromSplit: boolean
+  doubled: boolean
+  naturalEligible: boolean
+  result?: HandResult
+  returned?: number
+}
+
+export function evaluateHand(cards: Card[]) {
+  let total = cards.reduce((sum, c) => sum + (c.rank === 'A' ? 11 : typeof c.rank === 'number' ? c.rank : 10), 0)
+  let highAces = cards.filter(c => c.rank === 'A').length
+  while (total > 21 && highAces > 0) { total -= 10; highAces-- }
+  return { total, soft: highAces > 0, bust: total > 21, natural: cards.length === 2 && total === 21 }
+}
+
+export function resolveHand(hand: PlayerHand, dealer: Card[], protection: number, multiplier: number, bonus = 1, guard = 0) {
+  const player = evaluateHand(hand.cards)
+  const house = evaluateHand(dealer)
+  const natural = hand.naturalEligible && !hand.fromSplit && player.natural
+  let result: HandResult
+  if (player.bust) result = 'lose'
+  else if (house.natural) result = natural ? 'tie' : 'lose'
+  else if (natural) result = 'blackjack'
+  else if (house.bust || player.total > house.total) result = 'win'
+  else if (player.total === house.total) result = 'tie'
+  else result = 'lose'
+  const profitMultiplier = multiplier > 0 ? 1.5 * multiplier : 1
+  const returned = result === 'tie' ? hand.wager
+    : result === 'lose' ? hand.wager * Math.min(1, Math.max(0, protection * .1 + guard))
+    : hand.wager * (1 + (result === 'blackjack' ? 1.5 : 1) * profitMultiplier * bonus)
+  return { result, returned: roundCash(returned) }
 }
