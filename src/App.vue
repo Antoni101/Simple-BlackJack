@@ -1,9 +1,26 @@
 <script setup lang="ts">
-import { onMounted } from 'vue'
+import { onMounted, watchEffect } from 'vue'
 import { useGameStore } from './stores/game'
 import PlayingCard from './components/PlayingCard.vue'
+import BrandLogo from './components/BrandLogo.vue'
+import HomeMenu from './components/HomeMenu.vue'
+import BettingPanel from './components/BettingPanel.vue'
+import { usePreferencesStore } from './stores/preferences'
+import { playTap } from './sound'
 
 const game = useGameStore()
+const preferences = usePreferencesStore()
+
+watchEffect(() => {
+  document.documentElement.dataset.theme = preferences.theme
+  document.documentElement.dataset.animations = String(preferences.animations)
+})
+
+function tap(event: MouseEvent) {
+  if (event.target instanceof Element && event.target.closest('button:not(:disabled)')) {
+    playTap(preferences.volume)
+  }
+}
 
 onMounted(() => {
   requestAnimationFrame(() => { game.started = true })
@@ -11,38 +28,18 @@ onMounted(() => {
 </script>
 
 <template>
-  <p
-    id="money"
-    class="text-center"
-    :style="{
-      display: game.betsVisible ? 'block' : 'none',
-      color: game.alertTarget === 'money' ? 'red' : undefined,
-      transform: game.alertTarget === 'money' ? 'scale(1.2)' : 'scale(1)',
-    }"
-  >${{ game.money }}</p>
-  <button id="shopBtn" :style="{ display: game.betsVisible ? 'block' : 'none' }" @click="game.toggleShop">Shop</button>
+  <main @click="tap">
+    <BrandLogo />
+    <button v-if="game.phase !== 'menu'" class="return-menu" @click="game.returnToMenu">Menu</button>
+    <HomeMenu />
+    <BettingPanel />
 
-  <button id="continueBtn" :style="{ display: game.roundChoicesVisible ? 'block' : 'none' }" @click="game.newRound">Continue? (chips + 25%)</button>
-  <button id="newroundBtn" :style="{ display: game.roundChoicesVisible ? 'block' : 'none' }" @click="game.makeBets">New Round</button>
-
-  <div id="menu" :style="{ display: game.menuVisible ? 'block' : 'none', opacity: game.menuFading ? 0 : 1, transition: '0.3s' }">
-    <button id="startBtn" :style="{ opacity: game.started ? 1 : 0 }" @click="game.start">New Game</button>
-  </div>
-
-  <div id="bets" :style="{ display: game.betsVisible ? 'block' : 'none' }">
-    <button id="opA" class="operator" @click="game.sellChips(50)">-</button>{{ ' ' }}
-    <button
-      id="chips"
-      class="bet"
-      :style="{
-        color: game.alertTarget === 'chips' ? 'red' : undefined,
-        transform: game.alertTarget === 'chips' ? 'scale(1.2)' : undefined,
-      }"
-      @click="game.allChips"
-    >❂{{ game.chips }}</button>{{ ' ' }}
-    <button id="opB" class="operator" @click="game.buyChips(50)">+</button>{{ ' ' }}
-    <button id="doneBtn" @click="game.done">✓</button>
-  </div>
+    <section v-if="game.roundChoicesVisible" class="round-selection">
+      <h2>Next round</h2>
+      <p>{{ game.chips.toLocaleString('en-US', { maximumFractionDigits: 2 }) }} chips in play</p>
+      <button class="primary-action" @click="game.newRound">Play again with same bet</button>
+      <button class="secondary-action" @click="game.makeBets">Change bet</button>
+    </section>
 
   <p id="txt" class="text-center" :style="{ transform: game.messageVisible ? 'scale(1)' : 'scale(0)', opacity: game.messageVisible ? 1 : 0 }">{{ game.message }}</p>
 
@@ -63,10 +60,5 @@ onMounted(() => {
     </div>
   </div>
 
-  <div id="shop" class="text-center overflow-y-auto" :style="{ display: game.shopVisible ? 'block' : 'none' }">
-    <div v-for="(upgrade, index) in game.upgrades" :key="upgrade.desc" class="eachUpgrade flex">
-      <p class="shopText">{{ upgrade.desc }}</p>
-      <button class="buyBtns" @click="game.buyUpgrade(index)">${{ upgrade.price }}</button>
-    </div>
-  </div>
+  </main>
 </template>

@@ -39,3 +39,11 @@ test('starting prices and rewards retain the original upgrade formulas', () => {
   assert.equal(getInterest(500, 1), 50)
   assert.equal(getInterest(500, 2), 100)
 })
+
+test('bet transfers conserve the bankroll and clamp to available funds', async () => {
+  const { adjustBet } = await import('../src/game.ts')
+  assert.deepEqual(adjustBet(500, 0, 50), { money: 450, chips: 50 })
+  assert.deepEqual(adjustBet(450, 50, -100), { money: 500, chips: 0 })
+  assert.deepEqual(adjustBet(15.25, 20, 50), { money: 0, chips: 35.25 })
+  assert.deepEqual(adjustBet(0, 35.25, -35.25), { money: 35.25, chips: 0 })
+})

@@ -1,11 +1,18 @@
 
-# Simple Blackjack Game
+# abBlackJack
 
 I made this basic Blackjack game with JavaScript, HTML, and CSS after watching a quick 5-minute video on how it works because I’ve never played before.
 
-Play here: [Simple Blackjack](https://antoni101.github.io/Simple-BlackJack/)
+Play here: [abBlackJack](https://antoni101.github.io/Simple-BlackJack/)
 
 It’s super simple, but it works! The project has since been migrated to Vue 3, TypeScript, Vite, Tailwind CSS and Pinia while retaining the original game and visual style.
+
+## Features
+
+- Blackjack with manually adjustable Aces and a virtual-cash upgrade shop.
+- Select chip denominations, add or remove chips, clear the bet, or go all in.
+- Resume a saved run, including a dealt hand; progress and statistics are stored in the current browser.
+- How to Play guide, local statistics, interface sound volume, animation preferences, and three table themes.
 
 ## Run locally
 

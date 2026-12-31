@@ -1,8 +1,13 @@
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { defineStore } from 'pinia'
-import { createDeck, createUpgrades, getValue, toggleAce, checkOutcome, getInterest, getLoss, getReward, type Card } from '../game'
+import { createDeck, createUpgrades, getValue, toggleAce, checkOutcome, getInterest, getLoss, getReward, adjustBet, roundCash, type Card } from '../game.ts'
+import { defaultStats, isSavedRun, keys, readLocal, writeLocal, type SavedRun, type Statistics } from '../persistence.ts'
+import { usePreferencesStore } from './preferences.ts'
+
+type Phase = 'menu' | 'waiting' | 'betting' | 'playing' | 'dealer' | 'ending' | 'choices' | 'over'
 
 export const useGameStore = defineStore('blackjack', () => {
+  const preferences = usePreferencesStore()
   const money = ref(500)
   const chips = ref(0)
   const upgrades = ref(createUpgrades())
@@ -11,6 +16,10 @@ export const useGameStore = defineStore('blackjack', () => {
   const dealerHand = ref<Card[]>([])
   const playerValue = computed(() => getValue(playerHand.value))
   const dealerValue = computed(() => getValue(dealerHand.value))
+  const bankroll = computed(() => roundCash(money.value + chips.value))
+  const initialSaved = readLocal<unknown>(keys.run, null)
+  const savedRun = ref<SavedRun | null>(isSavedRun(initialSaved) ? initialSaved : null)
+  const statistics = ref<Statistics>({ ...defaultStats(), ...readLocal<Partial<Statistics>>(keys.stats, {}) })
 
   const menuVisible = ref(true)
   const menuFading = ref(false)
@@ -27,85 +36,189 @@ export const useGameStore = defineStore('blackjack', () => {
   const message = ref('')
   const messageVisible = ref(false)
   const alertTarget = ref<'chips' | 'money' | null>(null)
-  const phase = ref<'menu' | 'waiting' | 'betting' | 'playing' | 'dealer' | 'ending' | 'choices' | 'over'>('menu')
+  const phase = ref<Phase>('menu')
   let canSay = true
   let optionsAnimation = 0
+  const timers = new Set<ReturnType<typeof setTimeout>>()
+
+  function later(callback: () => void, ms: number) {
+    const timer = setTimeout(() => {
+      timers.delete(timer)
+      callback()
+    }, ms)
+    timers.add(timer)
+  }
+
+  function motion(ms: number) { return preferences.animations ? ms : 0 }
+
+  function cancelTimers() {
+    for (const timer of timers) clearTimeout(timer)
+    timers.clear()
+    optionsAnimation++
+    canSay = true
+    messageVisible.value = false
+    message.value = ''
+    alertTarget.value = null
+  }
+
+  function saveRun() {
+    if (phase.value === 'menu' || phase.value === 'over') return
+    const run: SavedRun = {
+      version: 1, money: money.value, chips: chips.value,
+      upgrades: upgrades.value.map(u => ({ ...u })),
+      deck: deck.value.map(c => ({ ...c })),
+      playerHand: playerHand.value.map(c => ({ ...c })),
+      dealerHand: dealerHand.value.map(c => ({ ...c })),
+      dealerRevealed: dealerRevealed.value,
+      phase: phase.value === 'waiting' ? 'betting' : phase.value,
+    }
+    savedRun.value = run
+    writeLocal(keys.run, run)
+  }
+
+  watch([money, chips, upgrades, deck, playerHand, dealerHand, dealerRevealed, phase], () => {
+    saveRun()
+    if (phase.value !== 'menu' && bankroll.value > statistics.value.bestBankroll) {
+      statistics.value.bestBankroll = bankroll.value
+    }
+  }, { deep: true })
+  watch(statistics, value => writeLocal(keys.stats, value), { deep: true })
 
   function say(text: string) {
     if (!canSay) return
     canSay = false
-    message.value = ''
+    message.value = preferences.animations ? '' : text
     messageVisible.value = true
-    Array.from(text).forEach((letter, i) => {
-      setTimeout(() => { message.value += letter }, 100 + i * 20)
+    if (preferences.animations) Array.from(text).forEach((letter, i) => {
+      later(() => { message.value += letter }, 100 + i * 20)
     })
-    setTimeout(() => {
+    later(() => {
       messageVisible.value = false
       canSay = true
-    }, 150 * text.length)
+    }, Math.max(900, 150 * text.length))
   }
 
   function alert(target: 'chips' | 'money') {
     if (alertTarget.value) return
     alertTarget.value = target
-    setTimeout(() => { alertTarget.value = null }, 300)
+    later(() => { alertTarget.value = null }, 300)
   }
 
   function hideMenu() {
     menuFading.value = true
-    setTimeout(() => { menuVisible.value = false }, 300)
+    later(() => { menuVisible.value = false }, motion(300))
+  }
+
+  function resetPresentation() {
+    betsVisible.value = false
+    shopVisible.value = false
+    gameVisible.value = false
+    gameExpanded.value = false
+    optionsVisible.value = false
+    optionsExpanded.value = false
+    roundChoicesVisible.value = false
   }
 
   function start() {
     if (phase.value !== 'menu') return
+    cancelTimers()
+    resetPresentation()
+    money.value = 500
+    chips.value = 0
+    upgrades.value = createUpgrades()
+    deck.value = []
+    dealerHand.value = []
+    playerHand.value = []
+    dealerRevealed.value = false
     phase.value = 'waiting'
     hideMenu()
-    setTimeout(makeBets, 500)
+    saveRun()
+    later(makeBets, motion(500))
+  }
+
+  function returnToMenu() {
+    saveRun()
+    cancelTimers()
+    resetPresentation()
+    phase.value = 'menu'
+    menuVisible.value = true
+    menuFading.value = false
+  }
+
+  function resume() {
+    if (phase.value !== 'menu' || !savedRun.value) return
+    const run = savedRun.value
+    cancelTimers()
+    resetPresentation()
+    money.value = run.money
+    chips.value = run.chips
+    upgrades.value = run.upgrades.map(u => ({ ...u }))
+    deck.value = run.deck.map(c => ({ ...c }))
+    playerHand.value = run.playerHand.map(c => ({ ...c }))
+    dealerHand.value = run.dealerHand.map(c => ({ ...c }))
+    dealerRevealed.value = run.dealerRevealed
+    phase.value = run.phase
+    hideMenu()
+    if (run.phase === 'betting') {
+      showBets()
+    } else if (run.phase === 'choices') {
+      roundChoicesVisible.value = true
+    } else if (run.phase === 'ending') {
+      finishRound()
+    } else {
+      gameVisible.value = true
+      gameExpanded.value = true
+      if (run.phase === 'playing') {
+        showOptions()
+      } else {
+        finishDealer()
+      }
+    }
+  }
+
+  function showBets() {
+    if (chips.value <= 0 && money.value <= 0) {
+      phase.value = 'over'
+      savedRun.value = null
+      writeLocal(keys.run, null)
+      say('Gameover! No Money or Chips')
+      later(returnToMenu, 2000)
+    } else {
+      phase.value = 'betting'
+      betsVisible.value = true
+    }
   }
 
   function makeBets() {
     phase.value = 'waiting'
     roundChoicesVisible.value = false
-    money.value += getInterest(money.value, upgrades.value[2].bought)
-    setTimeout(() => {
-      if (chips.value <= 0 && money.value <= 0) {
-        phase.value = 'over'
-        say('Gameover! No Money or Chips')
-        setTimeout(() => window.location.reload(), 2000)
-      } else {
-        phase.value = 'betting'
-        betsVisible.value = true
-      }
-    }, 500)
+    money.value = roundCash(money.value + getInterest(money.value, upgrades.value[2].bought))
+    later(showBets, motion(500))
   }
 
-  function buyChips(amount = 50) {
-    if (phase.value !== 'betting' || money.value < amount) return
-    money.value -= amount
-    chips.value += amount
+  function changeBet(change: number) {
+    if (phase.value !== 'betting') return
+    const result = adjustBet(money.value, chips.value, change)
+    money.value = result.money
+    chips.value = result.chips
   }
 
-  function sellChips(amount = 50) {
-    if (phase.value !== 'betting' || chips.value < amount) return
-    money.value += Math.round(amount)
-    chips.value -= Math.round(amount)
-  }
-
-  function allChips() {
-    sellChips(chips.value)
-  }
+  function buyChips(amount = 50) { changeBet(Math.max(0, amount)) }
+  function sellChips(amount = 50) { changeBet(-Math.max(0, amount)) }
+  function allChips() { sellChips(chips.value) }
+  function allIn() { buyChips(money.value) }
 
   function toggleShop() {
-    shopVisible.value = !shopVisible.value
+    if (phase.value === 'betting') shopVisible.value = !shopVisible.value
   }
 
   function buyUpgrade(index: number) {
     const upgrade = upgrades.value[index]
     if (!upgrade || phase.value !== 'betting') return
     if (money.value >= upgrade.price) {
-      money.value -= upgrade.price
+      money.value = roundCash(money.value - upgrade.price)
       upgrade.bought++
-      upgrade.price *= 2.5
+      upgrade.price = roundCash(upgrade.price * 2.5)
     } else {
       alert('money')
     }
@@ -125,17 +238,17 @@ export const useGameStore = defineStore('blackjack', () => {
   function showOptions() {
     const animation = ++optionsAnimation
     optionsVisible.value = true
-    setTimeout(() => {
+    later(() => {
       if (animation === optionsAnimation) optionsExpanded.value = true
-    }, 300)
+    }, motion(300))
   }
 
   function hideOptions() {
     const animation = ++optionsAnimation
     optionsExpanded.value = false
-    setTimeout(() => {
+    later(() => {
       if (animation === optionsAnimation) optionsVisible.value = false
-    }, 300)
+    }, motion(300))
   }
 
   function newRound() {
@@ -143,6 +256,7 @@ export const useGameStore = defineStore('blackjack', () => {
     phase.value = 'playing'
     roundChoicesVisible.value = false
     shopVisible.value = false
+    betsVisible.value = false
     playerHand.value = []
     dealerHand.value = []
     dealerRevealed.value = false
@@ -154,12 +268,9 @@ export const useGameStore = defineStore('blackjack', () => {
 
     gameVisible.value = true
     gameTransition.value = '0.5s'
-    setTimeout(() => { gameExpanded.value = true }, 500)
-    if (playerValue.value > 21) {
-      bust()
-    } else {
-      showOptions()
-    }
+    later(() => { gameExpanded.value = true }, motion(500))
+    if (playerValue.value > 21) bust()
+    else showOptions()
   }
 
   function drawPlayer() {
@@ -181,6 +292,10 @@ export const useGameStore = defineStore('blackjack', () => {
     if (playerValue.value > 21) bust()
   }
 
+  function changeAce(card: Card) {
+    if (phase.value === 'playing') toggleAce(card)
+  }
+
   function stand() {
     if (phase.value !== 'playing') return
     if (playerValue.value > 21) {
@@ -188,27 +303,43 @@ export const useGameStore = defineStore('blackjack', () => {
       return
     }
     phase.value = 'dealer'
-    const interval = setInterval(() => {
+    hideOptions()
+    finishDealer()
+  }
+
+  function finishDealer() {
+    later(() => {
+      if (phase.value !== 'dealer') return
       if (dealerValue.value < 17 && deck.value.length) {
         drawDealer(false)
+        finishDealer()
       } else {
-        clearInterval(interval)
         dealerRevealed.value = true
         settle(checkOutcome(playerValue.value, dealerValue.value))
       }
-    }, 300)
+    }, preferences.animations ? 300 : 25)
   }
 
   function loseChips() {
-    const loss = getLoss(chips.value, upgrades.value[0].bought)
-    say('-' + loss + ' chips')
-    chips.value += Math.round(-loss)
+    const rawLoss = getLoss(chips.value, upgrades.value[0].bought)
+    const roundedLoss = Number.isInteger(chips.value) ? -Math.round(-rawLoss) : roundCash(rawLoss)
+    const loss = Math.max(0, Math.min(chips.value, roundedLoss))
+    chips.value = roundCash(chips.value - loss)
   }
 
   function bust() {
     say('Bust')
     loseChips()
+    record('lose')
     end()
+  }
+
+  function record(result: 'win' | 'lose' | 'tie') {
+    statistics.value.rounds++
+    if (result === 'win') statistics.value.wins++
+    else if (result === 'lose') statistics.value.losses++
+    else statistics.value.pushes++
+    statistics.value.bestBankroll = Math.max(statistics.value.bestBankroll, bankroll.value)
   }
 
   function settle(result: 'win' | 'lose' | 'tie') {
@@ -222,38 +353,41 @@ export const useGameStore = defineStore('blackjack', () => {
       } else {
         say(`Player wins ${reward} chips`)
       }
-      chips.value += Math.round(reward)
+      chips.value = roundCash(chips.value + (Number.isInteger(chips.value) ? Math.round(reward) : roundCash(reward)))
     } else {
       say('Player Loses')
       loseChips()
     }
+    record(result)
     end()
+  }
+
+  function finishRound() {
+    gameTransition.value = '0.3s'
+    gameExpanded.value = false
+    later(() => { gameVisible.value = false }, motion(300))
+    later(() => {
+      if (chips.value > 0) {
+        phase.value = 'choices'
+        roundChoicesVisible.value = true
+      } else {
+        makeBets()
+      }
+    }, motion(500))
   }
 
   function end() {
     phase.value = 'ending'
     hideOptions()
-    setTimeout(() => {
-      gameTransition.value = '0.3s'
-      gameExpanded.value = false
-      setTimeout(() => { gameVisible.value = false }, 300)
-      setTimeout(() => {
-        if (chips.value > 0) {
-          phase.value = 'choices'
-          roundChoicesVisible.value = true
-        } else {
-          makeBets()
-        }
-      }, 500)
-    }, 2000)
+    later(finishRound, preferences.animations ? 2000 : 900)
   }
 
   return {
-    money, chips, upgrades, playerHand, dealerHand, playerValue, dealerValue,
+    money, chips, bankroll, upgrades, playerHand, dealerHand, playerValue, dealerValue,
     menuVisible, menuFading, started, betsVisible, shopVisible, gameVisible,
     gameExpanded, gameTransition, optionsVisible, optionsExpanded, roundChoicesVisible,
-    dealerRevealed, message, messageVisible, alertTarget,
-    start, makeBets, buyChips, sellChips, allChips, toggleShop, buyUpgrade,
-    done, newRound, hit, stand, toggleAce,
+    dealerRevealed, message, messageVisible, alertTarget, phase, savedRun, statistics,
+    start, resume, returnToMenu, makeBets, buyChips, sellChips, allChips, allIn, toggleShop, buyUpgrade,
+    done, newRound, hit, stand, toggleAce: changeAce,
   }
 })

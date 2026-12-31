@@ -66,3 +66,12 @@ export function checkOutcome(player: number, dealer: number): 'win' | 'lose' | '
 export const getInterest = (money: number, bought: number) => Math.round(money * (0.1 * bought))
 export const getLoss = (chips: number, bought: number) => chips - chips * (0.1 * bought)
 export const getReward = (chips: number, bought: number) => chips * 2 * (bought > 0 ? 1.5 * bought : 1)
+
+// Moving virtual cash into or out of a bet always conserves the total balance.
+export const roundCash = (amount: number) => Math.round(amount * 100) / 100
+
+export function adjustBet(money: number, chips: number, change: number) {
+  if (!Number.isFinite(change)) return { money, chips }
+  const amount = roundCash(Math.max(-chips, Math.min(money, change)))
+  return { money: roundCash(money - amount), chips: roundCash(chips + amount) }
+}
